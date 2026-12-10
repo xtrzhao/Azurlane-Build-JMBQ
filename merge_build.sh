@@ -143,17 +143,10 @@ DOWNLOAD_MOD_MENU() {
     fi
     echo "MOD APK 反编译完成"
 
-    # 合并所有 smali 目录到 smali_classes（兼容 PATCH_APK 的查找逻辑）
-    # apktool 反编译后可能生成 smali、smali_classes2 等目录，
-    # 但 PATCH_APK 中 find 查找的是 smali_classes* 模式，不匹配 smali 目录
-    local SMALI_MERGED="${DOWNLOAD_DIR}/JMBQ/smali_classes"
-    mkdir -p "${SMALI_MERGED}"
-    for dir in "${DOWNLOAD_DIR}/JMBQ"/smali "${DOWNLOAD_DIR}/JMBQ"/smali_classes[0-9]*; do
-        if [ -d "$dir" ]; then
-            cp -rn "$dir/." "${SMALI_MERGED}/"
-            rm -rf "$dir"
-        fi
-    done
+    # keep MOD dex boundaries: merging multiple dexes into one breaks the 64K method limit
+    if [ -d "${DOWNLOAD_DIR}/JMBQ/smali" ] && [ ! -d "${DOWNLOAD_DIR}/JMBQ/smali_classes1" ]; then
+        mv "${DOWNLOAD_DIR}/JMBQ/smali" "${DOWNLOAD_DIR}/JMBQ/smali_classes1"
+    fi
 
     echo "JMBQ目录内容:"
     ls -la "${DOWNLOAD_DIR}/JMBQ" 2>/dev/null || echo "无法列出目录内容"
@@ -265,8 +258,7 @@ PATCH_APK() {
 
     local MAX_CLASS_NUM=$(find "${DOWNLOAD_DIR}/DECODE_Output/" -maxdepth 1 -type d -name "smali_classes*" 2>/dev/null | sed 's/.*smali_classes//' | sort -n | tail -1)
     MAX_CLASS_NUM=${MAX_CLASS_NUM:-3}
-    local NEW_CLASS_NUM=$((MAX_CLASS_NUM + 1))
-    local NEW_SMALI_DIR="smali_classes${NEW_CLASS_NUM}"
+    local NEW_CLASS_NUM=$MAX_CLASS_NUM
     
     # 移除maxdepth限制，确保能找到所有smali_classes目录
     local SRC_DIR=$(find "${DOWNLOAD_DIR}/JMBQ" -type d -name "smali_classes*" 2>/dev/null | head -1)
@@ -280,10 +272,15 @@ PATCH_APK() {
     fi
     
     echo "找到MOD补丁目录: ${SRC_DIR}"
-    cp -r "${SRC_DIR}" "${DOWNLOAD_DIR}/DECODE_Output/${NEW_SMALI_DIR}" || {
-        echo "错误: 复制 smali 文件失败！"
-        exit 1
-    }
+    # each MOD dex gets its own new smali_classesN to stay under the 64K method limit
+    for MOD_DEX_DIR in $(find "${DOWNLOAD_DIR}/JMBQ" -maxdepth 1 -type d -name "smali_classes*" | sort -V); do
+        NEW_CLASS_NUM=$((NEW_CLASS_NUM + 1))
+        cp -r "${MOD_DEX_DIR}" "${DOWNLOAD_DIR}/DECODE_Output/smali_classes${NEW_CLASS_NUM}" || {
+            echo "错误: 复制 smali 文件失败！"
+            exit 1
+        }
+        echo "MOD dex -> smali_classes${NEW_CLASS_NUM}"
+    done
     echo "smali文件复制完成"
 
     local SMALI_FILE=$(find "${DOWNLOAD_DIR}/DECODE_Output" -type f -name "UnityPlayerActivity.smali")
