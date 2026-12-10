@@ -1,0 +1,21 @@
+name: diag-cdn
+on:
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe biligame CDN
+        run: |
+          echo "== runner egress IP =="
+          curl -s --max-time 15 https://api.ipify.org || true
+          echo ""
+          for H in pkg.biligame.com pkgdl.biligame.net; do
+          U="https://$H/games/blhx_9.8.3_202611161705_20261126_043553_abcf8.apk"
+          echo "== $H default UA =="
+          curl -sS -o /dev/null -r 0-99 -w "code=%{http_code} size=%{size_download} ip=%{remote_ip}\n" --max-time 30 "$U" || true
+          echo "== $H chrome UA =="
+          curl -sS -o /dev/null -r 0-99 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" -w "code=%{http_code} size=%{size_download} ip=%{remote_ip}\n" --max-time 30 "$U" || true
+          echo "== $H body if small =="
+          curl -sS -r 0-99 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" --max-time 30 "$U" | head -c 160 | xxd | head -5 || true
+          done
