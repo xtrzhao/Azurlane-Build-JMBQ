@@ -47,6 +47,15 @@ jobs:
           ./merge_build.sh "${{ github.event.inputs.server_name }}" "${{ github.event.inputs.download_url }}"
 
       # 步骤6: 动态拼接 Release 简介
+      # step5.5: upload artifact (azure blob, parallel-ranged download)
+      - name: Upload Build Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jmbq-apk-${{ github.run_id }}
+          path: "${{ github.event.inputs.server_name }}-V.*.7z.*"
+          compression-level: 0
+          if-no-files-found: warn
       - name: Generate Release Notes
         run: |
           cp RELEASE_NOTES.md current_release.md
