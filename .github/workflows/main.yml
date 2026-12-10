@@ -62,3 +62,5 @@ jobs:
           artifacts: "${{ github.event.inputs.server_name }}-V.${{ env.VERSION }}.7z.*"
           allowUpdates: true
           bodyFile: "current_release.md"
+
+# registered by dsh-agent
